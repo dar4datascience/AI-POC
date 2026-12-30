@@ -1,0 +1,42 @@
+---
+title: "Framing the POC for Production Best Practices"
+subtitle: "Gap analysis — what to add to become a full evaluation & self-healing workbench"
+---
+
+The AI-POC already demonstrates all four agentic stacks live, with a real
+research task, real metrics, and real failure modes. This page frames what
+to add next to evolve it from a *showcase* into a *workbench* — mapped
+session-by-session onto the [Six-Session Journey](journey.qmd).
+
+# Gap Analysis
+
+| Session | Already in AI-POC | Gap to Close | Recommended Implementation |
+| ------- | ----------------- | ------------ | -------------------------- |
+| **1. Baseline & variance** | Arena runs any prompt across 3 frameworks in parallel/sequential; OpenRouter Lab does multi-model A/B | No multi-task baseline suite; no repeatability runs; no persisted results store | Add `/api/eval/run` batch endpoint that executes the Arena preset across **8 tasks × 3 repetitions**, writing each run's brief + `RunMetrics` to `eval_runs` (SQLite). Surface a variance report (mean/stdev of confidence, cost, latency, verdict flips). |
+| **2. Inspect agents, tools, graphs** | Zero-key tool suite with SSRF/AST safety; 3 orchestration graphs; live event trace | Tools/agents are implicit in framework config; no static graph export beyond LangGraph's Mermaid | Add `GET /api/{framework}/graph` returning a normalized node/edge JSON for all 3 runners (CrewAI Flow stages, ADK tree already introspectable, LangGraph exists); render it in a new "System Map" panel. |
+| **3. Six-dimension observability** | Every dimension is observable live: brief schema, tool events, citations, guardrail events, metrics | Observations aren't scored or stored; no per-dimension dashboard | Persist each `StreamEvent` batch per run; add an Eval panel that computes the 6 dimension scores post-run (coverage checklist vs. prompt, tool-call hygiene stats, citation-verification pass rate, schema validation, guardrail count, cost/latency percentiles). |
+| **4. Judges** | `verify_citations` tool (deterministic claim↔source check); Pydantic schema enforcement | No Code Judge for domain requirements; no LLM-as-a-Judge; no reliability measurement | Implement `eval/code_judge.py` (mandatory entities MFi/FHN/IFT, URL validity, MXN landed-cost math) + `eval/llm_judge.py` (OpenRouter rubric model, strict JSON, `temperature=0`). Run each judge 3× per brief; store score distributions and flag axes with stdev > 0.5. |
+| **5. Hill-climbing + sealed exam** | 3 real fix cycles documented (Harmony tokens, empty responses, model upgrade); git history is the change log | No A/B harness tying a code change to a score delta; no holdout set | Build `eval/experiments.py`: checkout baseline → apply change → run baseline suite → diff judge scores. Create `prompts/holdout/*.md` (unseen Mexican market-entry topics) that is **never** used in tuning; run it once after each accepted change as the regression gate. |
+| **6. Self-healing** | ADK guardrail callbacks already short-circuit bad tool calls; SSE `state_update` events carry session state; artifacts persist | Pipeline is linear — no eval-gated retry loop; failures surface to the user instead of being repaired | Add an ADK `LoopAgent` mode (toggle in ADK Lab): `eval_gate` node runs Session-4 judges on the draft → on failure rewrites `state.researcher_instruction` with judge feedback → retries synthesis → `artifact_publisher_agent` only fires when the gate passes. Cap at 3 iterations; emit `guardrail_triggered`-style `self_healing_retry` events for observability. |
+
+# Suggested Build Order
+
+1. **Session 1 batch runner** (`/api/eval/run`) — everything else depends on
+   having repeatable, stored runs.
+2. **Session 4 judges** — cheap to build, immediately turns the existing UI
+   into a scoring surface.
+3. **Session 3 eval panel** — consumes judge output; closes the
+   observability loop.
+4. **Session 6 self-healing toggle** — the flagship demo upgrade; reuses
+   existing ADK callbacks and SSE schema.
+5. **Session 5 holdout + experiment harness** — last, because it only makes
+   sense once 1–4 produce trustworthy scores.
+
+# What NOT to Build
+
+- **A second backend or message queue.** The SSE multiplexer + SQLite
+  already handle concurrency; add persistence, not infrastructure.
+- **Fine-tuned models.** The variance findings say the wins are in
+  orchestration, prompts, and judges — not weights.
+- **A generic "agent framework" abstraction.** The three topologies are the
+  *point*; keep them distinct and comparable.

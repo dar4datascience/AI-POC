@@ -10,6 +10,28 @@ recommendations, sources, confidence score) while emitting a live event trace:
 steps, tool calls, guardrail triggers, human-in-the-loop interrupts, token
 streams, artifacts, and run metrics (latency, tokens, estimated cost).
 
+## Quarto Documentation & Six-Session Journey
+
+The `docs/` directory contains a **Quarto website** that documents the
+showcase and frames it as a six-session agentic-engineering methodology:
+
+- [`docs/index.qmd`](docs/index.qmd) — overview, architecture diagram, and
+  the five interactive views.
+- [`docs/journey.qmd`](docs/journey.qmd) — the six-session journey (baseline
+  & variance → build inspection → six evaluation dimensions → code + LLM
+  judges → hill-climbing with a sealed holdout → self-healing `LoopAgent`)
+  mapped concretely onto this POC.
+- [`docs/demo-results.qmd`](docs/demo-results.qmd) — the live BLE-beacons
+  demo with observed latency/token/cost metrics and all seven screenshots.
+- [`docs/roadmap.qmd`](docs/roadmap.qmd) — gap analysis for evolving the POC
+  into a full evaluation & self-healing workbench.
+
+Preview locally with `make docs-preview` (or `make docs-render` to build
+`docs/_site`). The workflow
+[`.github/workflows/publish-quarto.yml`](.github/workflows/publish-quarto.yml)
+renders the site and **publishes it to GitHub Pages automatically on every
+push to `main` that touches `docs/`**.
+
 ## Architecture
 
 ```

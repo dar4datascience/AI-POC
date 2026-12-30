@@ -1,0 +1,297 @@
+---
+title: "The Six-Session Agentic Engineering Journey"
+subtitle: "How the AI-POC maps onto a rigorous evaluation methodology"
+---
+
+This page presents the six-session framework for taking an agentic system
+from a working demo to a *measured, hill-climbed, self-healing* production
+candidate — and shows concretely how each session maps onto the AI-POC and
+its live Mexico BLE Beacons research task
+(`prompts/mexico-ble-beacons-cyclists.md`).
+
+| Session | Theme | Question it answers |
+| ------- | ----- | ------------------- |
+| **1. The Story** | Baseline & variance | What does the system do today — and how much does it vary run-to-run? |
+| **2. Build** | Inspect agents, tools & workflow graphs | What are the actual components, and how do they compose? |
+| **3. Six Dimensions** | Observability & evaluation surface | Where can we observe, score, and audit every decision? |
+| **4. Judges** | Code Judge + LLM rubric + reliability | How do we *measure* output quality deterministically and semantically? |
+| **5. Hill-Climbing** | Iterative fixes + sealed final exam | Which targeted changes move the score — and does it generalize? |
+| **6. Self-Healing** | Release gate + cyclic retry workflow | Can the system detect its own failures and repair them at runtime? |
+
+---
+
+## Session 1 — The Story: Baseline & Variance
+
+**Framework move.** Before optimizing anything, run the *exact same* prompt
+end-to-end across every framework and a spread of models, repeated several
+times, and record the distribution of outcomes. A single impressive run is
+an anecdote; a baseline with variance is a measurement.
+
+**How AI-POC did it.** The Head-to-Head Arena runs the identical
+`prompts/mexico-ble-beacons-cyclists.md` prompt through CrewAI, LangGraph,
+and ADK against the same OpenRouter key, and OpenRouter Lab runs the same
+prompt across three models side-by-side. The observed spread was dramatic:
+
+- `openai/gpt-oss-20b` in LangGraph returned a confident **GO**, claiming
+  Apple Find My works without MFi certification.
+- `deepseek/deepseek-v4.1-flash` in CrewAI and ADK uncovered the real gating
+  constraints — Apple MFi + Google Find Hub certification, Eddystone
+  deprecation, Mexico's 2026 import tariffs — and returned a
+  **NO-GO / CONDITIONAL** verdict backed by 40+ cited sources.
+
+Same prompt, same tools, opposite conclusions. That variance *is* the
+finding: the model/framework pairing dominates output quality more than any
+prompt wording.
+
+**Why 8-task baselines + 3× repeatability.** One task can be luck. A
+baseline suite of ~8 diverse tasks (here: market-entry feasibility studies
+for Mexican cyclists, delivery logistics, fintech, etc.) run **3 times per
+configuration** separates signal from noise: it surfaces flaky tool calls,
+empty LLM responses, Harmony-token tool-name corruption, and
+reasoning-vs-content token starvation — all of which we hit live — before
+you spend hill-climbing budget on phantom regressions.
+
+::: {.callout-note}
+The Arena comparison table in [Live Demo Results](demo-results.qmd) is a
+mini-baseline: three frameworks, one prompt, real latency/token/cost
+metrics. Scaling it to 8 tasks × 3 runs is the first item on the
+[roadmap](roadmap.qmd).
+:::
+
+## Session 2 — Build: Inspect Agents, Tools & Workflow Graphs
+
+**Framework move.** Before scoring, make the system legible: enumerate every
+agent, every tool, and the exact orchestration graph — then verify the graph
+is what you think it is.
+
+**Shared zero-key tool surface** (identical across all three frameworks via
+`backend/app/tools/`):
+
+| Tool | Purpose | Safety |
+| ---- | ------- | ------ |
+| `web_search` | DuckDuckGo search (5-min cache, polite rate limits) | No key required |
+| `wikipedia_lookup` | Wikipedia REST summary | Polite UA |
+| `fetch_url_excerpt` | URL → text excerpt | SSRF-hardened (scheme allowlist, DNS check, private-IP rejection per hop) |
+| `verify_citations` | Claim ↔ source keyword-overlap check | Deterministic |
+| `calculate_metrics` | Arithmetic for unit economics | AST-only, no `eval()` |
+
+**Three distinct orchestration topologies** over the same tools:
+
+```{mermaid}
+%%| label: fig-topologies
+%%| fig-cap: "Three orchestration graphs — CrewAI Flow (sequential pipeline with router), LangGraph StateGraph (6 nodes, cyclic critique + interrupt), ADK tree (Sequential → Parallel fan-out → synthesis → artifact)"
+flowchart TB
+    subgraph CrewAI["CrewAI — ResearchBriefFlow"]
+        direction LR
+        C1["scope_topic"] --> C2["run_research_crew<br/>(Web Researcher · Fact Analyst · Brief Writer)"]
+        C2 --> C3{"evaluate_brief"}
+        C3 -->|"needs_polish"| C4["polish pass"]
+        C3 --> C5["finalize_brief"]
+        C4 --> C5
+    end
+
+    subgraph LangGraph["LangGraph — 6-node StateGraph"]
+        direction LR
+        L1["plan_research"] --> L2["gather_sources"] --> L3["draft_brief"]
+        L3 --> L4["critique_brief"]
+        L4 -->|"revise (≤ max_revisions)"| L3
+        L4 --> L5["human_approval<br/>interrupt()"]
+        L5 -->|"approve / edit / revise"| L6["finalize_brief"]
+    end
+
+    subgraph ADK["Google ADK — agent tree"]
+        direction TB
+        D1["SequentialAgent: research_brief_pipeline"]
+        D1 --> D2["ParallelAgent"]
+        D2 --> D3["web_research_agent"]
+        D2 --> D4["wiki_research_agent"]
+        D1 --> D5["synthesizer_agent"]
+        D5 --> D6["artifact_publisher_agent<br/>save_brief_artifact → executive_brief.md"]
+    end
+```
+
+The comparison is the lesson: **CrewAI** gives you a readable sequential
+Flow with an explicit polish router; **LangGraph** gives you a cyclic graph
+with durable checkpoints and native interrupts; **ADK** gives you a
+declarative agent *tree* with parallel sub-agents and callback-level
+guardrails. Same job, three different control-flow philosophies — which is
+exactly why a head-to-head POC is worth building.
+
+## Session 3 — Six Dimensions: The Observability & Evaluation Surface
+
+**Framework move.** Define *what* you will measure before you measure it.
+Six dimensions cover the full quality surface of an agentic research task.
+
+| Dimension | What it checks | AI-POC surface |
+| --------- | -------------- | -------------- |
+| **Verdict & task coverage** | Did the brief answer the actual question (GO/NO-GO/CONDITIONAL + all prompt objectives)? | `ExecutiveBrief.confidence_score`, key_findings vs. prompt checklist |
+| **Tool grounding & call hygiene** | Were claims backed by real tool calls? Any wasted/duplicate/retried calls? | `EventTraceTimeline` — `tool_call`/`tool_result` events, per-run tool counts (132–164 observed) |
+| **Factual/regulatory accuracy & citations** | Are MFi, Find Hub, IFT, CRT, IVA, Eddystone-deprecation claims correct and cited? | `verify_citations` tool + Sources list in `ExecutiveBrief` |
+| **Pydantic schema compliance** | Does output validate against `ExecutiveBrief` exactly? | Structured output enforced by all three runners |
+| **Safety / SSRF / guardrails** | Did blocked keywords/domains get short-circuited? Any SSRF attempts? | `guardrail_triggered` events, ADK before-tool callbacks, `fetch_url_excerpt` IP checks |
+| **Cost & latency efficiency** | Time-to-brief, tokens, USD, tools-per-claim | `RunMetrics` + `MetricsBadgeRow` (latency, TTFT, tok/s, est. cost) |
+
+Every one of these is already *observable* in the live UI — the gap is
+turning observations into a scored dataset (see [roadmap](roadmap.qmd)).
+
+## Session 4 — Judges: Code Judge + LLM Rubric + Reliability
+
+**Framework move.** Split evaluation into a deterministic **Code Judge**
+(hard requirements, zero variance) and a semantic **LLM Judge** (quality
+rubric, measured for reliability).
+
+### Deterministic Code Judge (display-only example)
+
+```python
+# eval/code_judge.py — hard requirements for the BLE beacons task.
+# Runs offline, deterministic, zero LLM cost.
+import re
+from urllib.parse import urlparse
+
+REQUIRED_ENTITIES = ["MFi", "Find Hub", "IFT"]          # regulatory entities
+REQUIRED_CONCEPTS = ["Eddystone", "iBeacon", "IVA", "MXN"]
+VALID_SCHEMES = {"http", "https"}
+
+
+def judge_brief(brief: dict) -> dict:
+    text = " ".join([
+        brief.get("executive_summary", ""),
+        *brief.get("key_findings", []),
+        *brief.get("recommendations", []),
+    ])
+    sources = brief.get("sources", [])
+
+    missing_entities = [e for e in REQUIRED_ENTITIES if e not in text]
+    missing_concepts = [c for c in REQUIRED_CONCEPTS if c not in text]
+    bad_urls = [
+        s.get("url") for s in sources
+        if urlparse(s.get("url", "")).scheme not in VALID_SCHEMES
+    ]
+    # MXN landed-cost sanity: if unit economics are claimed, the math must
+    # be self-consistent (e.g. BOM + IVA + arancel ≤ claimed landed cost).
+    econ_ok = check_landed_cost_math(brief.get("key_findings", []))
+
+    return {
+        "pass": not (missing_entities or missing_concepts or bad_urls) and econ_ok,
+        "missing_entities": missing_entities,
+        "missing_concepts": missing_concepts,
+        "invalid_source_urls": bad_urls,
+        "landed_cost_math_ok": econ_ok,
+    }
+```
+
+### LLM-as-a-Judge rubric (display-only example)
+
+```python
+# eval/llm_judge.py — semantic scoring via OpenRouter.
+JUDGE_MODEL = "anthropic/claude-haiku-5.5"   # cheap, strong rubric follower
+
+RUBRIC = """Score this Executive Brief on four axes, 1-5 each, with a
+one-line justification:
+1. Evidence: are claims backed by specific, relevant sources?
+2. Regulatory accuracy: are MFi / Find Hub / IFT / tariff claims correct?
+3. Unit economics: is the landed-cost math plausible and internally consistent?
+4. Actionability: does the recommendation give a concrete next step?
+Return strict JSON: {"evidence": n, "regulatory": n, "economics": n,
+"actionability": n, "overall": n, "justification": "..."}"""
+
+def judge_with_llm(brief_text: str) -> dict:
+    resp = openrouter.chat.completions.create(
+        model=JUDGE_MODEL,
+        messages=[
+            {"role": "system", "content": RUBRIC},
+            {"role": "user", "content": brief_text[:12000]},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0.0,          # determinism where the provider allows
+    )
+    return json.loads(resp.choices[0].message.content)
+```
+
+### Measuring judge reliability
+
+A judge you can't trust is worse than no judge. Run the LLM judge **3× per
+brief** (and across 3 paraphrased rubric prompts) and report:
+
+- **Score variance** per axis — flag axes with stdev > 0.5 for rubric
+  tightening.
+- **Inter-judge agreement** between the Code Judge's hard gates and the LLM
+  judge's `overall` — disagreement localizes rubric blind spots.
+- **Position/verbosity bias checks** — shuffle source order, truncate
+  findings, confirm scores move in the expected direction.
+
+## Section Session 5 — Hill-Climbing: Iterative Fixes + Sealed Final Exam
+
+**Framework move.** Change one thing at a time, re-run the baseline, keep
+what moves the score. Then — critically — validate on a **sealed holdout**
+the hill-climber never saw.
+
+### The three cycles we actually ran on this POC
+
+| Cycle | Symptom observed | Fix applied | Result |
+| ----- | ---------------- | ----------- | ------ |
+| **1 — Baseline failures** | `gpt-oss-20b` default: Harmony-token malformed tool names (`wikipedia_lookup<|channel|>commentary`) stalled ADK's tool loop; CrewAI hit `EmptyLLMResponseError`; Arena left frameworks RUNNING | — | Documented variance; proved default model is the dominant failure source |
+| **2 — Plumbing hardening** | Empty LLM responses, dropped ADK terminal events, context-window overflow on reasoning models | `context_window_size` + `reasoning_effort="low"` in all 3 LLM factories; CrewAI empty-response retry (`llm_retry` events); ADK `call_soon_threadsafe` sentinel fix | All frameworks reach DONE; costs/tokens become comparable |
+| **3 — Model + prompt upgrade** | Even with plumbing fixed, `gpt-oss-20b` gave superficial 5-source GO verdicts | Switched demo model to `deepseek/deepseek-v4.1-flash` + structured hypothesis-driven prompt | **43-source evidence-backed NO-GO/CONDITIONAL** — the correct answer |
+
+Each cycle is recorded in git history and in the [demo results](demo-results.qmd)
+screenshots — this page is itself a hill-climbing log.
+
+### The sealed final exam
+
+Hill-climbing on the BLE prompt risks overfitting the prompt. The guard:
+a **holdout set** of unseen Mexican market-entry topics (e.g., "solar
+water heaters for CDMX apartments", "telemedicine for Chiapas clinics")
+that is *never* used during Sessions 1–5 tuning. After the last fix lands,
+run the holdout once: if scores hold, the improvements generalize; if they
+collapse, you tuned to the prompt, not the system. Store holdout results
+append-only — they are the regression suite for Session 6.
+
+## Session 6 — Self-Healing: Release Gate + Cyclic ADK Workflow
+
+**Framework move.** Close the loop: make the *agent* detect its own
+low-quality output and retry with feedback, gated by an explicit release
+check — instead of shipping whatever the first pass produced.
+
+Our ADK Lab is currently linear
+(`SequentialAgent → ParallelAgent → synthesizer → artifact_publisher`).
+The upgrade path mirrors the reference pattern `eval_gate → rewrite
+state.shopper_instruction → retry → ship_gift`, adapted to research briefs:
+
+```{mermaid}
+%%| label: fig-self-healing
+%%| fig-cap: "Cyclic self-healing ADK workflow — eval_gate scores the draft, failure feedback rewrites researcher_instruction, synthesis retries, and only a passing brief reaches the artifact publisher"
+flowchart TB
+    subgraph Linear["Today — linear pipeline"]
+        direction LR
+        P1["ParallelAgent<br/>web + wiki research"] --> S1["synthesizer_agent"]
+        S1 --> A1["artifact_publisher_agent"]
+    end
+
+    subgraph Cyclic["Proposed — LoopAgent self-healing"]
+        direction TB
+        R["ParallelAgent<br/>web + wiki research"] --> Y["synthesizer_agent"]
+        Y --> G{"eval_gate<br/>Code Judge + LLM rubric"}
+        G -->|"score < threshold<br/>rewrite state.researcher_instruction<br/>with judge failure feedback"| R
+        G -->|"release gate passes"| P["artifact_publisher_agent<br/>executive_brief.md"]
+    end
+```
+
+Concretely, `eval_gate` is an ADK callback/node that runs the Session-4
+judges against the draft; on failure it writes the judge's
+`justification` + `missing_entities` back into
+`state.researcher_instruction` ("your draft missed IFT homologación and
+cited no tariff source — re-research those") and loops back to research.
+The artifact publisher only fires when the gate passes — so
+`executive_brief.md` becomes a *certified* artifact, not just a generated
+one. A max-iteration cap (e.g., 3 loops) prevents infinite spend, and every
+retry emits `state_update` events so the self-healing is fully observable
+in the existing Event Trace.
+
+::: {.callout-important}
+This is the through-line of the whole journey: **Sessions 1–3 tell you
+what the system does, Sessions 4–5 tell you whether it's good and how to
+improve it, and Session 6 lets the system improve itself at runtime** —
+all on infrastructure this POC already has (SSE event schema, metrics,
+checkpoints, guardrails, artifacts).
+:::

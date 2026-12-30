@@ -1,0 +1,27 @@
+project:
+  type: website
+  output-dir: _site
+  render: ["*.qmd"]
+
+website:
+  title: "AI-POC · Agentic Stack Showcase"
+  repo-url: https://github.com/dar4datascience/AI-POC
+  page-navigation: true
+  repo-actions: [issue]
+  navbar:
+    title: "AI-POC"
+    left:
+      - index.qmd
+      - journey.qmd
+      - demo-results.qmd
+      - roadmap.qmd
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    toc: true
+    toc-depth: 3
+    code-copy: true
+    smooth-scroll: true

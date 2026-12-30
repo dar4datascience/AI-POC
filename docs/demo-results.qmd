@@ -1,0 +1,160 @@
+---
+title: "Live Demo Results: Mexico BLE Beacons for Cyclists"
+subtitle: "Real completed runs — latency, tokens, cost, and annotated screenshots"
+---
+
+This page documents the actual live end-to-end demo captured for the
+repository screenshots. All runs used the real `OPENROUTER_API_KEY` from
+`.env` and the curated prompt in
+`prompts/mexico-ble-beacons-cyclists.md` (in the repo): a feasibility
+study for selling dual-protocol (Eddystone + iBeacon) BLE trackers to
+cyclists in Mexico, covering Apple Find My MFi vs. Google Find Hub
+certification, China white-label unit economics, Mexican import duties/IVA
+and IFT/CRT homologación.
+
+Screenshots were captured headlessly at 1440×900 (2× device scale) against
+`http://localhost:5173` after each run reached a clean completed state.
+
+# Head-to-Head Arena
+
+All three frameworks ran the same prompt **in parallel** on
+`deepseek/deepseek-v4.1-flash` and all reached `DONE` with rendered
+Executive Briefs.
+
+| Framework | Latency | Total tokens | Est. cost (USD) | Tool calls |
+| --------- | ------- | ------------ | --------------- | ---------- |
+| CrewAI | 250.27 s | 843,040 | $0.0498 | 132 |
+| LangGraph | 222.93 s | 3,069 | $0.00050 | 4 |
+| Google ADK | 294.26 s | 795,202 | $0.0481 | 0* |
+
+\\
+*ADK's `tool_calls` metric counts CrewAI/LangGraph-style invocations only;
+the ADK trace shows its web/wiki research tool calls as `tool_call` events,
+but the runner does not roll them into `RunMetrics.tool_calls_count`. Treat
+ADK tool count as "not instrumented" rather than zero.
+
+![Head-to-Head Arena — all three frameworks DONE with briefs and the Comparison Metrics table](screenshots/01-arena-comparison.png){#fig-arena fig-alt="Arena page showing three side-by-side framework columns, each DONE with an Executive Brief card and live event trace, above a Comparison Metrics table"}
+
+# CrewAI Lab
+
+`ResearchBriefFlow` (`scope_topic → run_research_crew → evaluate_brief →
+finalize/polish`) on `deepseek/deepseek-v4.1-flash`. The brief was judged
+`needs_polish`, so the flow executed a full second polish pass — which is
+why token usage is roughly double a single-pass run.
+
+| Metric | Value |
+| ------ | ----- |
+| Latency | 273.95 s |
+| Total tokens | 1,000,541 |
+| Est. cost | $0.0599 |
+| Tool calls | 164 |
+| Verdict | CONDITIONAL — "Feasibility of Selling Dual-Protocol BLE Beacons (Eddystone + iBeacon) for Cyclists in Mexico" (82% confidence) |
+
+![CrewAI Lab — Flow stages complete, agent role cards, event trace, rendered brief](screenshots/02-crewai-lab.png){#fig-crewai fig-alt="CrewAI Lab page showing completed Flow stage bar, three agent role cards, live event trace timeline, and a formatted Executive Brief"}
+
+# LangGraph Lab — Human-in-the-Loop
+
+Run on `openai/gpt-oss-20b` with `enable_hitl` ON. The graph paused at the
+`human_approval` node via `interrupt()` — the amber approval panel shows the
+draft critique score (**7/10 · revision 1**) with **Approve & Finalize**,
+**Edit Brief & Finalize**, and **Request Revision** actions.
+
+![LangGraph paused at human_approval interrupt](screenshots/03-langgraph-hitl-pause.png){#fig-lg-pause fig-alt="LangGraph Lab paused at human approval, amber interrupt panel showing critique score 7 out of 10 revision 1 with approve edit and revise buttons"}
+
+After clicking **Approve & Finalize**, the graph resumed through
+`finalize_brief` and the Checkpoint History sidebar populated with every
+SQLite checkpoint (one-click replay available).
+
+![LangGraph completed with checkpoint history](screenshots/04-langgraph-completed.png){#fig-lg-done fig-alt="LangGraph Lab completed state with green node checkmarks in the diagram and populated Checkpoint History sidebar"}
+
+| Metric (resume segment) | Value |
+| ----------------------- | ----- |
+| Post-resume latency | 113 ms |
+| Tokens | 1,551 |
+| Est. cost | $0.00009 |
+| Tool calls | 4 |
+
+\\
+The metrics badge reflects the post-interrupt segment; the pre-interrupt
+planning/drafting consumed the bulk of the ~24 s wall-clock to the pause.
+
+# Google ADK Lab
+
+Native ADK agent tree
+(`SequentialAgent → ParallelAgent[web_research_agent, wiki_research_agent]
+→ synthesizer_agent → artifact_publisher_agent`) on
+`deepseek/deepseek-v4.1-flash` with guardrails ON. Completed with the
+Session State Inspector populated (`web_findings`, `wiki_findings`,
+`draft_brief`, `final_brief`) and the `executive_brief.md` artifact saved
+and rendered in the Artifacts panel.
+
+| Metric | Value |
+| ------ | ----- |
+| Latency | 289.20 s |
+| Total tokens | 722,694 |
+| Est. cost | $0.0431 |
+| Artifact | `executive_brief.md` — CONDITIONAL/NO-GO verdict, ~45 cited sources |
+
+![Google ADK Lab — agent hierarchy, session state, artifact preview](screenshots/05-adk-lab.png){#fig-adk fig-alt="ADK Lab page showing the agent composition tree, populated session state inspector, and rendered executive brief markdown artifact"}
+
+# OpenRouter Lab
+
+## Multi-Model A/B Arena
+
+Three models ran the concise BLE prompt side-by-side at `max_tokens=2000`:
+
+| Model | Latency | TTFT | Tok/s | Tokens | Est. cost | Served |
+| ----- | ------- | ---- | ----- | ------ | --------- | ------ |
+| `openai/gpt-oss-20b` | 2.71 s | 1.24 s | 171.5 | 598 | $0.00006 | `openai/gpt-oss-20b` |
+| `deepseek/deepseek-v4.1-flash` | 14.31 s | 12.76 s | 123.2 | 1,855 | $0.00043 | `deepseek/deepseek-v4.1-flash` |
+| `google/gemini-2.5-flash-lite` | 2.09 s | 963 ms | 134.4 | 345 | $0.00012 | `google/gemini-2.5-flash-lite` |
+
+![OpenRouter multi-model compare](screenshots/06-openrouter-compare.png){#fig-or-compare fig-alt="OpenRouter Lab compare tab with three model columns each showing DONE badge latency TTFT tokens-per-second token count cost and streamed response"}
+
+\\
+Note the quality spread behind similar latency: deepseek produced the only
+response that correctly identified Eddystone/iBeacon as *proximity beacon
+formats* rather than tracking networks, and named the Find Hub certification
+requirement — the other two gave generic market summaries.
+
+## Fallback Chain Simulator
+
+Primary configured as `openai/gpt-oss-20b:batch` (a valid model ID whose
+`:batch` variant is only served via the Batch API, so it fails at the
+provider level) with **Simulate primary outage** ON. OpenRouter engaged its
+native `models[]` fallback and served the request from
+`deepseek/deepseek-v4.1-flash` — a genuine failover, not a client-side
+retry.
+
+| Metric | Value |
+| ------ | ----- |
+| Requested chain | `openai/gpt-oss-20b:batch` → `deepseek/deepseek-v4.1-flash` |
+| Model served | `deepseek/deepseek-v4.1-flash` |
+| Failover occurred | `true` — "served by fallback #1" |
+| Latency | ~11.3 s |
+| Tokens | 2,068 |
+| Est. cost | $0.00048 |
+
+![OpenRouter fallback simulator](screenshots/07-openrouter-fallback.png){#fig-or-fallback fig-alt="OpenRouter Lab fallback tab showing failover occurred badge requested chain with deepseek marked as served and response metrics"}
+
+# Research Takeaway
+
+::: {.callout-important}
+**Bottom line from the live runs.** Eddystone and iBeacon are *proximity
+beacon formats*, not crowdsourced tracking networks — real "find my bike"
+coverage requires membership in a certified network. **Apple Find My**
+gates behind MFi membership plus Find My accessory certification (rigorous
+hardware/software review); **Google Find Hub** gates behind Google
+accessory certification (lower barrier, and Android dominates ~70–80% of
+the Mexican market). An "open format" self-configurable beacon that works
+on both networks **is not feasible without certification**. The realistic
+paths are: (1) a proprietary BLE companion app with your own backend
+location history, or (2) certified single-network hardware — with Google
+Find Hub first given Mexico's Android skew. Add IFT homologación, 16% IVA,
+and ~5–10% import duties into landed-cost math before committing.
+:::
+
+This takeaway is exactly what the [Six-Session Journey](journey.qmd)
+formalizes: the variance documented in Session 1, the observability surface
+of Session 3, and the judges of Session 4 are what let us *trust* this
+conclusion rather than treating it as one model's opinion.

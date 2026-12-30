@@ -8,5 +8,7 @@
 backend/data/
 frontend/node_modules/
 frontend/dist/
+docs/_site/
+docs/.quarto/
 *.db
 *.sqlite*

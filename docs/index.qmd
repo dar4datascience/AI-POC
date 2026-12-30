@@ -1,0 +1,87 @@
+---
+title: "Overview & Architecture"
+subtitle: "From Day-One Baseline to Self-Healing Agentic Systems"
+---
+
+# Executive Overview
+
+**AI-POC · Agentic Stack Showcase** is a portfolio-grade reference
+implementation that runs the *same* research-brief agent pipeline across four
+agentic stacks — **CrewAI**, **LangGraph**, **Google ADK**, and raw
+**OpenRouter** — unified behind a single FastAPI backend that streams
+Server-Sent Events to a React frontend.
+
+Every run produces a structured `ExecutiveBrief` (executive summary, key
+findings, risks & counterpoints, recommendations, sources, and a confidence
+score) while emitting a live event trace: steps, tool calls, guardrail
+triggers, human-in-the-loop interrupts, token streams, saved artifacts, and
+run metrics (latency, tokens, estimated USD cost).
+
+The point of the showcase is *comparability*: identical prompts, identical
+zero-key research tools, and a single OpenRouter API key — so differences in
+output quality, latency, cost, and failure modes are attributable to the
+framework, not the plumbing.
+
+# Why OpenRouter Unifies Everything
+
+CrewAI, LangGraph, and Google ADK each ship their own LLM abstraction — but
+all three can target OpenRouter's OpenAI-compatible API. One
+`OPENROUTER_API_KEY` therefore powers every framework, every model is
+hot-swappable from the UI, and OpenRouter Lab can demo multi-model A/B
+comparison and ordered fallback chains natively.
+
+```{mermaid}
+%%| label: fig-architecture
+%%| fig-cap: "AI-POC architecture — one FastAPI SSE core multiplexing four agentic stacks onto a single OpenRouter key"
+flowchart LR
+    subgraph UI["React 19 + Vite + Tailwind v4 — five interactive views"]
+        A1["Head-to-Head Arena"]
+        A2["CrewAI Lab"]
+        A3["LangGraph Lab"]
+        A4["Google ADK Lab"]
+        A5["OpenRouter Lab"]
+    end
+
+    subgraph API["FastAPI backend — REST + SSE multiplexing"]
+        R["routers/ — /api/* endpoints"]
+        S["services/sse.py — StreamEvent multiplexer"]
+        R --> S
+    end
+
+    subgraph Runners["stacks/ — four runners, one event schema"]
+        C["crewai_runner<br/>Crew + ResearchBriefFlow"]
+        L["langgraph_runner<br/>StateGraph · interrupts · SQLite checkpoints"]
+        D["adk_runner<br/>Sequential/Parallel agents · guardrail callbacks"]
+        O["openrouter_runner<br/>compare · fallback chain"]
+    end
+
+    subgraph OR["OpenRouter — one API key, 400+ models"]
+        M["openai/gpt-oss-20b · deepseek/deepseek-v4.1-flash · gemini-2.5-flash-lite · …"]
+    end
+
+    UI -->|"POST /api/* (SSE)"| API
+    API --> Runners
+    Runners -->|"LiteLLM / OpenAI-compatible"| OR
+```
+
+# The Five Interactive Views
+
+| View | Stack | What it demonstrates |
+| ---- | ----- | -------------------- |
+| **Head-to-Head Arena** | All three frameworks | The same topic run through CrewAI, LangGraph, and ADK in parallel or sequentially — per-framework live traces, metrics, briefs, and a side-by-side comparison table. |
+| **CrewAI Lab** | CrewAI | `ResearchBriefFlow` orchestration (`scope_topic → run_research_crew → evaluate_brief → finalize/polish`) with sequential vs. hierarchical `Process`, manager delegation, and per-agent role cards. |
+| **LangGraph Lab** | LangGraph | A 6-node `StateGraph` with **human-in-the-loop** approve/edit/revise interrupts, auto-revision loops, and **SQLite checkpoint time-travel** replay. |
+| **Google ADK Lab** | Google ADK | A native `SequentialAgent → ParallelAgent → LlmAgent` composition tree, keyword guardrails that short-circuit tool calls live, session-state inspection, and saved markdown artifacts. |
+| **OpenRouter Lab** | OpenRouter | Raw model access: multi-model A/B streaming (tokens, TTFT, tok/s, cost) and a **fallback-chain simulator** showing `requested_chain` vs. `model_served` with failover detection. |
+
+::: {.callout-tip}
+## Where to go next
+
+- **[The Six-Session Journey](journey.qmd)** — how this POC maps onto a
+  rigorous agentic-engineering evaluation methodology: baselines, observability
+  surfaces, LLM judges, hill-climbing, and self-healing loops.
+- **[Live BLE Demo Results](demo-results.qmd)** — the actual completed runs,
+  with latency/token/cost metrics and annotated screenshots for every view.
+- **[Gap Analysis & Roadmap](roadmap.qmd)** — what to add next to turn the POC
+  into a full evaluation & self-healing workbench.
+:::

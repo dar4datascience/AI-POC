@@ -1,4 +1,4 @@
-.PHONY: install dev dev-backend dev-frontend test lint adk-web docker-up docker-down
+.PHONY: install dev dev-backend dev-frontend test lint adk-web docs-render docs-preview docker-up docker-down
 
 install:
 	cd backend && uv sync
@@ -26,6 +26,12 @@ lint:
 
 adk-web:
 	cd backend && uv run adk web adk_agents
+
+docs-render:
+	quarto render docs
+
+docs-preview:
+	quarto preview docs
 
 docker-up:
 	docker compose up --build
