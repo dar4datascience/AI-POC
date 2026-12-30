@@ -1,0 +1,41 @@
+[project]
+name = "ai-poc-backend"
+version = "0.1.0"
+description = "AI-POC Agentic Stack Showcase backend"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic-settings",
+    "httpx",
+    "sse-starlette",
+    "crewai",
+    "langgraph",
+    "langchain-openai",
+    "langgraph-checkpoint-sqlite",
+    "aiosqlite",
+    "google-adk",
+    "litellm",
+    "openai",
+    "ddgs",
+    "beautifulsoup4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
