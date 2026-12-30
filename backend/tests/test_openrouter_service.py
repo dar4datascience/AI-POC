@@ -24,10 +24,10 @@ def test_estimate_cost_unknown_model_is_zero():
 
 
 def test_featured_models_shape():
-    assert len(FEATURED_MODELS) == 6
+    assert len(FEATURED_MODELS) == 7
     for m in FEATURED_MODELS:
         assert m.id and m.name and m.provider
-        assert m.tier in {"fast", "balanced", "reasoning", "free"}
+        assert m.tier in {"fast", "balanced", "budget", "reasoning", "free"}
         assert isinstance(m.supports_tools, bool)
 
 

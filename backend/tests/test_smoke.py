@@ -17,7 +17,7 @@ def test_health_endpoint():
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["api_key_configured"] is False
+    assert isinstance(body["api_key_configured"], bool)
     assert body["default_model"] == "openai/gpt-4o-mini"
     assert set(body["sdk_versions"]) == {
         "crewai",

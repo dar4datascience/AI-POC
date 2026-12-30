@@ -4,10 +4,11 @@ import type { OpenRouterModel } from "../types/api";
 
 const FEATURED_IDS = new Set([
   "openai/gpt-4o-mini",
-  "google/gemini-2.5-flash",
-  "anthropic/claude-3.5-haiku",
-  "deepseek/deepseek-chat",
-  "meta-llama/llama-3.3-70b-instruct",
+  "google/gemini-2.5-flash-lite",
+  "anthropic/claude-haiku-5.5",
+  "qwen/qwen3.7-flash",
+  "openai/gpt-oss-20b",
+  "deepseek/deepseek-v4.1-flash",
   "openrouter/free",
 ]);
 

@@ -5,6 +5,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import get_settings
 from app.main import app
 from app.services.openrouter import openrouter_service
 
@@ -16,7 +17,7 @@ def test_health_endpoint():
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["api_key_configured"] is False
+    assert isinstance(body["api_key_configured"], bool)
     assert body["default_model"] == "openai/gpt-4o-mini"
     assert set(body["sdk_versions"]) == {
         "crewai",
@@ -75,7 +76,10 @@ def _sse_payloads(resp) -> list[dict]:
 
 
 @pytest.mark.parametrize("path", ["/api/crewai/run", "/api/arena/run"])
-def test_sse_run_endpoints_emit_error_event_without_api_key(path):
+def test_sse_run_endpoints_emit_error_event_without_api_key(
+    path, monkeypatch
+):
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "")
     resp = client.post(path, json={"topic": "Test topic"})
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/event-stream")

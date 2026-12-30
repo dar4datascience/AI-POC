@@ -29,31 +29,38 @@ FEATURED_MODELS: list[FeaturedModel] = [
         supports_tools=True,
     ),
     FeaturedModel(
-        id="google/gemini-2.5-flash",
-        name="Gemini 2.5 Flash",
+        id="google/gemini-2.5-flash-lite",
+        name="Gemini 2.5 Flash Lite",
         provider="Google",
         tier="fast",
         supports_tools=True,
     ),
     FeaturedModel(
-        id="anthropic/claude-3.5-haiku",
-        name="Claude 3.5 Haiku",
+        id="anthropic/claude-haiku-5.5",
+        name="Claude Haiku 5.5",
         provider="Anthropic",
         tier="fast",
         supports_tools=True,
     ),
     FeaturedModel(
-        id="deepseek/deepseek-chat",
-        name="DeepSeek Chat",
-        provider="DeepSeek",
-        tier="balanced",
+        id="qwen/qwen3.7-flash",
+        name="Qwen3.7 Flash",
+        provider="Qwen",
+        tier="budget",
         supports_tools=True,
     ),
     FeaturedModel(
-        id="meta-llama/llama-3.3-70b-instruct",
-        name="Llama 3.3 70B Instruct",
-        provider="Meta",
-        tier="balanced",
+        id="openai/gpt-oss-20b",
+        name="GPT-OSS 20B",
+        provider="OpenAI",
+        tier="budget",
+        supports_tools=True,
+    ),
+    FeaturedModel(
+        id="deepseek/deepseek-v4.1-flash",
+        name="DeepSeek V4.1 Flash",
+        provider="DeepSeek",
+        tier="budget",
         supports_tools=True,
     ),
     FeaturedModel(
@@ -61,18 +68,20 @@ FEATURED_MODELS: list[FeaturedModel] = [
         name="OpenRouter Free",
         provider="OpenRouter",
         tier="free",
-        supports_tools=False,
+        supports_tools=True,
     ),
 ]
 
 # Approximate USD per-token pricing for curated models, used for cost
-# estimation when the live /models catalog is unavailable.
+# estimation when the live /models catalog is unavailable. Refreshed
+# 2026-12-29 against the live OpenRouter catalog.
 _FEATURED_PRICING: dict[str, tuple[float, float]] = {
     "openai/gpt-4o-mini": (0.15e-6, 0.60e-6),
-    "google/gemini-2.5-flash": (0.30e-6, 2.50e-6),
-    "anthropic/claude-3.5-haiku": (0.80e-6, 4.00e-6),
-    "deepseek/deepseek-chat": (0.14e-6, 0.28e-6),
-    "meta-llama/llama-3.3-70b-instruct": (0.10e-6, 0.30e-6),
+    "google/gemini-2.5-flash-lite": (0.10e-6, 0.40e-6),
+    "anthropic/claude-haiku-5.5": (0.10e-6, 0.50e-6),
+    "qwen/qwen3.7-flash": (0.03e-6, 0.13e-6),
+    "openai/gpt-oss-20b": (0.03e-6, 0.13e-6),
+    "deepseek/deepseek-v4.1-flash": (0.05e-6, 0.24e-6),
     "openrouter/free": (0.0, 0.0),
 }
 
