@@ -478,7 +478,12 @@ export function LangGraphLabPage({ models, presets, defaultModel }: Props) {
         />
         <div className="space-y-4">
           {brief ? (
-            <ExecutiveBriefCard brief={brief} raw={raw} />
+            <ExecutiveBriefCard
+              brief={brief}
+              raw={raw}
+              topic={topic.trim() || undefined}
+              models={models}
+            />
           ) : (
             <div className="rounded-lg border border-dashed border-slate-800 p-8 text-center text-sm text-slate-600">
               {stream.running

@@ -94,6 +94,7 @@ def _framework_streams(req: ArenaRunRequest) -> list[AsyncIterator[StreamEvent]]
                         topic=req.topic,
                         model=req.model,
                         guardrails_enabled=False,
+                        self_healing=False,
                     )
                 )
             )

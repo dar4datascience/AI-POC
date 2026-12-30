@@ -286,7 +286,12 @@ export function ArenaPage({ models, presets, defaultModel }: Props) {
                 maxHeightClass="max-h-72"
               />
               {col.brief ? (
-                <ExecutiveBriefCard brief={col.brief} raw={col.raw} />
+                <ExecutiveBriefCard
+                  brief={col.brief}
+                  raw={col.raw}
+                  topic={topic.trim() || undefined}
+                  models={models}
+                />
               ) : col.finalResponse ? (
                 <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
                   <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">

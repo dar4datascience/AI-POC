@@ -13,6 +13,7 @@ from google.genai import types
 
 from adk_agents.research_brief.agent import build_root_agent
 from app.config import get_settings
+from app.schemas.brief import parse_executive_brief
 from app.schemas.events import StreamEvent
 from app.schemas.requests import AdkRunRequest
 from app.services.openrouter import openrouter_service
@@ -54,6 +55,7 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
     queue: asyncio.Queue[StreamEvent | None] = asyncio.Queue()
     loop = asyncio.get_running_loop()
     started = time.monotonic()
+    tool_calls_count = 0
 
     def emit(event_type: str, data: dict[str, Any]) -> None:
         # call_soon_threadsafe is safe both on-loop and from ADK worker threads.
@@ -71,6 +73,9 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
             pass  # loop closed during shutdown
 
     def on_event(event_type: str, data: dict[str, Any]) -> None:
+        nonlocal tool_calls_count
+        if event_type == "tool_call":
+            tool_calls_count += 1
         emit(event_type, {**data, "session_id": session_id})
 
     agent = build_root_agent(
@@ -78,6 +83,9 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
         guardrails_enabled=req.guardrails_enabled,
         blocked_keywords=req.blocked_keywords,
         on_event=on_event,
+        self_healing=req.self_healing,
+        max_heal_iterations=req.max_heal_iterations,
+        pass_threshold=req.pass_threshold,
     )
     runner = Runner(
         agent=agent,
@@ -169,6 +177,22 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
                     {"agent": current_author, "session_id": session_id},
                 )
 
+            # Surface the structured draft so clients can render/judge it.
+            brief_payload: dict[str, Any] | None = None
+            session = await session_service.get_session(
+                app_name=ADK_APP_NAME,
+                user_id=ADK_USER_ID,
+                session_id=session_id,
+            )
+            if session is not None:
+                state = session.state
+                for key in ("draft_brief", "final_brief"):
+                    raw = state.get(key) or ""
+                    parsed = parse_executive_brief(raw)
+                    if parsed.executive_summary.strip():
+                        brief_payload = parsed.model_dump()
+                        break
+
             latency_ms = int((time.monotonic() - started) * 1000)
             total_tokens = prompt_tokens + completion_tokens
             cost = openrouter_service.estimate_cost(
@@ -184,6 +208,7 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
                     "total_tokens": total_tokens,
                     "estimated_cost_usd": round(cost, 6),
                     "latency_ms": latency_ms,
+                    "tool_calls_count": tool_calls_count,
                     "session_id": session_id,
                 },
             )
@@ -192,6 +217,7 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
                 {
                     "session_id": session_id,
                     "final_response": final_text[-4000:],
+                    "brief": brief_payload,
                 },
             )
         except Exception as exc:  # noqa: BLE001 - surface as SSE error event

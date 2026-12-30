@@ -2,6 +2,8 @@ import type {
   AdkArtifactItem,
   ArenaPreset,
   CheckpointItem,
+  EvalJudgeRequest,
+  EvalScorecard,
   ExecutiveBrief,
   GraphDefinition,
   HealthResponse,
@@ -54,6 +56,20 @@ export async function fetchAdkArtifacts(
 
 export function adkArtifactUrl(sessionId: string, filename: string): string {
   return `/api/adk/runs/${encodeURIComponent(sessionId)}/artifacts/${encodeURIComponent(filename)}`;
+}
+
+export async function evaluateBrief(
+  req: EvalJudgeRequest,
+): Promise<EvalScorecard> {
+  const resp = await fetch("/api/eval/judge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!resp.ok) {
+    throw new Error(`POST /api/eval/judge failed: HTTP ${resp.status}`);
+  }
+  return (await resp.json()) as EvalScorecard;
 }
 
 export async function fetchAdkArtifactContent(

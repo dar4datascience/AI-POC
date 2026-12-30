@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Braces, ExternalLink, FileText } from "lucide-react";
-import type { ExecutiveBrief } from "../types/api";
+import { EvalScorecardPanel } from "./EvalScorecardPanel";
+import type { ExecutiveBrief, OpenRouterModel } from "../types/api";
 
 function confidenceColor(score: number): string {
   if (score >= 0.8) return "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
@@ -29,10 +30,20 @@ interface Props {
   /** Optional raw payload to show in the JSON tab (defaults to the brief). */
   raw?: unknown;
   title?: string;
+  /** Research topic — enables the Code + LLM Judge scorecard when set. */
+  topic?: string;
+  /** Model catalog for the LLM-judge model picker. */
+  models?: OpenRouterModel[];
 }
 
 /** Renders a parsed ExecutiveBrief with a Formatted/Raw-JSON toggle. */
-export function ExecutiveBriefCard({ brief, raw, title = "Executive Brief" }: Props) {
+export function ExecutiveBriefCard({
+  brief,
+  raw,
+  title = "Executive Brief",
+  topic,
+  models,
+}: Props) {
   const [showRaw, setShowRaw] = useState(false);
   if (!brief) return null;
 
@@ -126,6 +137,13 @@ export function ExecutiveBriefCard({ brief, raw, title = "Executive Brief" }: Pr
                 ))}
               </ul>
             </div>
+          )}
+          {topic && (
+            <EvalScorecardPanel
+              topic={topic}
+              brief={brief}
+              models={models}
+            />
           )}
         </div>
       )}

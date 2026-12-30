@@ -122,3 +122,57 @@ export interface AdkArtifactListResponse {
   session_id: string;
   artifacts: AdkArtifactItem[];
 }
+
+/* ---- Evaluation scorecard (POST /api/eval/judge) ---- */
+
+export type DimensionStatus = "pass" | "warn" | "fail";
+
+export interface CodeCheckResult {
+  id: string;
+  label: string;
+  passed: boolean;
+  score: number;
+  detail: string;
+}
+
+export interface LlmDimensionScore {
+  dimension: string;
+  score: number;
+  rationale: string;
+}
+
+export interface LlmJudgeResult {
+  judge_model: string;
+  scores: LlmDimensionScore[];
+  overall_rationale: string;
+  average_score: number;
+  error?: string | null;
+}
+
+export interface DimensionCard {
+  id: string;
+  label: string;
+  status: DimensionStatus;
+  score_pct: number;
+  summary: string;
+}
+
+export interface EvalScorecard {
+  code_checks: CodeCheckResult[];
+  code_score_pct: number;
+  llm_judge?: LlmJudgeResult | null;
+  dimensions: DimensionCard[];
+  overall_score_pct: number;
+  pass_threshold: number;
+  passed_release_gate: boolean;
+  remediation_feedback: string;
+}
+
+export interface EvalJudgeRequest {
+  topic: string;
+  brief: ExecutiveBrief;
+  use_llm_judge: boolean;
+  judge_model: string;
+  required_terms: string[];
+  pass_threshold: number;
+}

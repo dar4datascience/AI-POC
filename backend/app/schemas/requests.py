@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.brief import ExecutiveBrief
+
 RunnableFramework = Literal["crewai", "langgraph", "adk"]
 
 
@@ -50,6 +52,20 @@ class AdkRunRequest(BaseModel):
     blocked_keywords: list[str] = Field(
         default_factory=lambda: ["example-blocked.com", "confidential"]
     )
+    self_healing: bool = True
+    max_heal_iterations: int = Field(default=2, ge=1, le=3)
+    pass_threshold: int = Field(default=70, ge=0, le=100)
+
+
+class EvalJudgeRequest(BaseModel):
+    """Score an ExecutiveBrief with the Code Judge + optional LLM rubric."""
+
+    topic: str = Field(min_length=1, max_length=4000)
+    brief: ExecutiveBrief
+    use_llm_judge: bool = True
+    judge_model: str = "anthropic/claude-haiku-5.5"
+    required_terms: list[str] = Field(default_factory=list)
+    pass_threshold: int = Field(default=70, ge=0, le=100)
 
 
 class OpenRouterCompareRequest(BaseModel):

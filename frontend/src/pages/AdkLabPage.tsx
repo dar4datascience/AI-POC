@@ -11,6 +11,7 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { ExecutiveBriefCard } from "../components/ExecutiveBriefCard";
 import { EventTraceTimeline } from "../components/EventTraceTimeline";
 import { MetricsBadgeRow } from "../components/MetricsBadgeRow";
 import { ModelSelector } from "../components/ModelSelector";
@@ -18,6 +19,7 @@ import { PresetChips } from "../components/PresetChips";
 import { SectionCard } from "../components/SectionCard";
 import {
   adkArtifactUrl,
+  asBrief,
   fetchAdkArtifactContent,
   fetchAdkArtifacts,
 } from "../lib/api";
@@ -25,6 +27,7 @@ import { useRunStream } from "../lib/useRunStream";
 import type {
   AdkArtifactItem,
   ArenaPreset,
+  ExecutiveBrief,
   OpenRouterModel,
   RunMetrics,
   StreamEvent,
@@ -40,26 +43,62 @@ interface TreeNode {
   children?: TreeNode[];
 }
 
-const AGENT_TREE: TreeNode[] = [
-  {
-    id: "research_brief_pipeline",
-    label: "research_brief_pipeline",
-    kind: "SequentialAgent",
-    children: [
-      {
-        id: "parallel_research",
-        label: "parallel_research",
-        kind: "ParallelAgent",
+const SYNTHESIZER_NODE: TreeNode = {
+  id: "synthesizer_agent",
+  label: "synthesizer_agent",
+  kind: "LlmAgent",
+  output: "draft_brief",
+};
+
+const PUBLISHER_NODE: TreeNode = {
+  id: "artifact_publisher_agent",
+  label: "artifact_publisher_agent",
+  kind: "LlmAgent",
+  output: "final_brief",
+};
+
+const PARALLEL_NODE: TreeNode = {
+  id: "parallel_research",
+  label: "parallel_research",
+  kind: "ParallelAgent",
+  children: [
+    { id: "web_research_agent", label: "web_research_agent", kind: "LlmAgent", output: "web_findings" },
+    { id: "wiki_research_agent", label: "wiki_research_agent", kind: "LlmAgent", output: "wiki_findings" },
+  ],
+};
+
+function agentTree(selfHealing: boolean): TreeNode[] {
+  const synthesisStage: TreeNode = selfHealing
+    ? {
+        id: "self_healing_loop",
+        label: "self_healing_loop",
+        kind: "LoopAgent",
         children: [
-          { id: "web_research_agent", label: "web_research_agent", kind: "LlmAgent", output: "web_findings" },
-          { id: "wiki_research_agent", label: "wiki_research_agent", kind: "LlmAgent", output: "wiki_findings" },
+          SYNTHESIZER_NODE,
+          {
+            id: "eval_gate_agent",
+            label: "eval_gate_agent",
+            kind: "LlmAgent",
+            output: "eval_gate_summary",
+          },
         ],
-      },
-      { id: "synthesizer_agent", label: "synthesizer_agent", kind: "LlmAgent", output: "draft_brief" },
-      { id: "artifact_publisher_agent", label: "artifact_publisher_agent", kind: "LlmAgent", output: "final_brief" },
-    ],
-  },
-];
+      }
+    : SYNTHESIZER_NODE;
+  return [
+    {
+      id: "research_brief_pipeline",
+      label: "research_brief_pipeline",
+      kind: "SequentialAgent",
+      children: [PARALLEL_NODE, synthesisStage, PUBLISHER_NODE],
+    },
+  ];
+}
+
+/** State keys rendered with emphasis in the Session State inspector. */
+const HIGHLIGHT_STATE_KEYS = new Set([
+  "researcher_instruction",
+  "eval_gate_result",
+]);
 
 function AgentNode({
   node,
@@ -113,9 +152,13 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
   const [guardrails, setGuardrails] = useState(true);
   const [keywords, setKeywords] = useState<string[]>(DEFAULT_KEYWORDS);
   const [keywordInput, setKeywordInput] = useState("");
+  const [selfHealing, setSelfHealing] = useState(true);
+  const [maxHealIterations, setMaxHealIterations] = useState(2);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<RunMetrics | null>(null);
   const [finalResponse, setFinalResponse] = useState("");
+  const [brief, setBrief] = useState<ExecutiveBrief | null>(null);
+  const [rawBrief, setRawBrief] = useState<unknown>(null);
   const [stateDelta, setStateDelta] = useState<Record<string, string>>({});
   const [activeAgents, setActiveAgents] = useState<Set<string>>(new Set());
   const [doneAgents, setDoneAgents] = useState<Set<string>>(new Set());
@@ -165,6 +208,8 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
           setDoneAgents(new Set());
           setGuardrailCount(0);
           setFinalResponse("");
+          setBrief(null);
+          setRawBrief(null);
         }
         break;
       }
@@ -209,6 +254,8 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
         break;
       case "run_completed":
         setFinalResponse(String(d.final_response ?? ""));
+        setBrief(asBrief(d.brief));
+        setRawBrief(d.brief ?? null);
         if (sessionId) void refreshArtifacts(sessionId);
         break;
     }
@@ -225,6 +272,8 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
         model,
         guardrails_enabled: guardrails,
         blocked_keywords: keywords,
+        self_healing: selfHealing,
+        max_heal_iterations: maxHealIterations,
       },
       handleEvent,
     );
@@ -284,6 +333,33 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
               />
               Guardrails enabled
             </label>
+            <div className="flex items-center gap-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={selfHealing}
+                  onChange={(e) => setSelfHealing(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-sky-500"
+                />
+                Self-Healing Release Gate (LoopAgent)
+              </label>
+              {selfHealing && (
+                <label className="flex items-center gap-1.5 text-xs text-slate-400">
+                  Max heal cycles
+                  <select
+                    value={maxHealIterations}
+                    onChange={(e) => setMaxHealIterations(Number(e.target.value))}
+                    className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-xs text-slate-200 focus:border-sky-500 focus:outline-none"
+                  >
+                    {[1, 2, 3].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
             <div>
               <span className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-400">
                 <Shield className="h-3.5 w-3.5 text-sky-400" /> Blocked keywords / domains
@@ -344,7 +420,7 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
       <div className="grid gap-4 xl:grid-cols-[340px_1fr]">
         <div className="space-y-4">
           <SectionCard title="Agent Composition" icon={<Bot className="h-4 w-4 text-sky-400" />}>
-            {AGENT_TREE.map((root) => (
+            {agentTree(selfHealing).map((root) => (
               <AgentNode
                 key={root.id}
                 node={root}
@@ -367,16 +443,35 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
               </p>
             ) : (
               <div className="space-y-2">
-                {Object.entries(stateDelta).map(([k, v]) => (
-                  <div key={k} className="rounded-md border border-slate-800 bg-slate-950/60 p-2">
-                    <div className="mb-1 font-mono text-[10px] font-semibold text-sky-300">
-                      state.{k}
+                {Object.entries(stateDelta).map(([k, v]) => {
+                  const highlighted = HIGHLIGHT_STATE_KEYS.has(k);
+                  return (
+                    <div
+                      key={k}
+                      className={`rounded-md border p-2 ${
+                        highlighted
+                          ? "border-violet-500/40 bg-violet-500/[0.06]"
+                          : "border-slate-800 bg-slate-950/60"
+                      }`}
+                    >
+                      <div
+                        className={`mb-1 font-mono text-[10px] font-semibold ${
+                          highlighted ? "text-violet-300" : "text-sky-300"
+                        }`}
+                      >
+                        state.{k}
+                        {highlighted && (
+                          <span className="ml-1.5 rounded border border-violet-500/40 px-1 text-[8px] uppercase tracking-wide text-violet-300">
+                            gate
+                          </span>
+                        )}
+                      </div>
+                      <pre className="scroll-slim max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-slate-400">
+                        {v.length > 3000 ? `${v.slice(0, 3000)}…` : v}
+                      </pre>
                     </div>
-                    <pre className="scroll-slim max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-slate-400">
-                      {v.length > 3000 ? `${v.slice(0, 3000)}…` : v}
-                    </pre>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </SectionCard>
@@ -467,6 +562,15 @@ export function AdkLabPage({ models, presets, defaultModel }: Props) {
               </div>
             )}
           </SectionCard>
+
+          {brief ? (
+            <ExecutiveBriefCard
+              brief={brief}
+              raw={rawBrief}
+              topic={topic.trim() || undefined}
+              models={models}
+            />
+          ) : null}
 
           {finalResponse && (
             <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
