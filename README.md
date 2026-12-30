@@ -22,7 +22,9 @@ showcase and frames it as a six-session agentic-engineering methodology:
   judges → hill-climbing with a sealed holdout → self-healing `LoopAgent`)
   mapped concretely onto this POC.
 - [`docs/demo-results.qmd`](docs/demo-results.qmd) — the live BLE-beacons
-  demo with observed latency/token/cost metrics and all seven screenshots.
+  demo with observed latency/token/cost metrics and all nine screenshots
+  (including the cyclic ADK `LoopAgent` self-healing gate and Code + LLM
+  Judge Scorecard).
 - [`docs/roadmap.qmd`](docs/roadmap.qmd) — gap analysis for evolving the POC
   into a full evaluation & self-healing workbench.
 
@@ -106,12 +108,21 @@ After clicking **Approve & Finalize** — completed pipeline with SQLite Checkpo
 
 ![LangGraph Completed & Checkpoints](docs/screenshots/04-langgraph-completed.png)
 
-### 4. Google ADK Lab (Parallel + Sequential Hierarchy, Guardrails & Artifacts)
+### 4. Google ADK Lab (Parallel + Sequential Hierarchy, Guardrails, Self-Healing `LoopAgent` & Artifacts)
 `SequentialAgent → ParallelAgent [web_research_agent, wiki_research_agent] → synthesizer_agent → artifact_publisher_agent` with live Session State and `save_brief_artifact`:
 
 ![Google ADK Lab](docs/screenshots/05-adk-lab.png)
 
-### 5. OpenRouter Lab (Multi-Model A/B Arena & Fallback Chain Simulator)
+With the cyclic **Self-Healing Release Gate** (`LoopAgent("self_healing_loop")` pairing `synthesizer_agent` ⇄ `eval_gate_agent` via `evaluate_and_gate`) on `deepseek/deepseek-v4.1-flash` (`224.78s · 95 tool calls · $0.0371 · 37 sources`):
+
+![Google ADK Self-Healing Release Gate](docs/screenshots/08-adk-self-healing-gate.png)
+
+### 5. Independent Code + LLM Judge Scorecard (`POST /api/eval/judge`)
+One-click Release Gate evaluation combining deterministic Code Judge checks (45%) with an independent OpenRouter rubric judge (`anthropic/claude-haiku-5.5`, 55%) across 6 dimensions — scoring **PASS 74/100** (Code `80/100`, LLM Avg `3.5/5`) and surfacing concrete quantitative & citation-grounding catches:
+
+![Code + LLM Judge Scorecard](docs/screenshots/09-eval-judge-scorecard.png)
+
+### 6. OpenRouter Lab (Multi-Model A/B Arena & Fallback Chain Simulator)
 Three models (`openai/gpt-oss-20b`, `deepseek/deepseek-v4.1-flash`, `google/gemini-2.5-flash-lite`) streaming side-by-side with TTFT, tok/s, and USD cost:
 
 ![OpenRouter Multi-Model Compare](docs/screenshots/06-openrouter-compare.png)

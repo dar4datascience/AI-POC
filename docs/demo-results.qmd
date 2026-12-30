@@ -97,6 +97,44 @@ and rendered in the Artifacts panel.
 
 ![Google ADK Lab — agent hierarchy, session state, artifact preview](screenshots/05-adk-lab.png){#fig-adk fig-alt="ADK Lab page showing the agent composition tree, populated session state inspector, and rendered executive brief markdown artifact"}
 
+## Self-Healing Release Gate (`LoopAgent`) & Independent Judge Scorecard
+
+With the Session 4 & 6 upgrades enabled, the ADK pipeline wraps
+`synthesizer_agent` and `eval_gate_agent` inside a cyclic
+`LoopAgent("self_healing_loop")`. `eval_gate_agent` calls
+`evaluate_and_gate` on the draft brief; on failure it writes targeted
+remediation feedback into `state.researcher_instruction` for the next
+iteration, and on pass it sets `tool_context.actions.escalate = True` to
+exit the loop and publish `executive_brief.md`.
+
+| Metric | Value |
+| ------ | ----- |
+| Model | `deepseek/deepseek-v4.1-flash` |
+| Latency | 224.78 s |
+| Total tokens | 609,649 |
+| Est. cost | $0.0371 |
+| Tool calls | 95 |
+| Brief verdict | `NO-GO on the stated premise / CONDITIONAL` (9 findings, 8 risks, 6 recommendations, 37 sources) |
+
+![Google ADK Lab with cyclic LoopAgent Self-Healing Release Gate](screenshots/08-adk-self-healing-gate.png){#fig-adk-self-heal fig-alt="Google ADK Lab showing self_healing_loop LoopAgent with synthesizer_agent and eval_gate_agent, live tool calls including evaluate_and_gate and save_brief_artifact, and the completed Executive Brief with 37 cited sources"}
+
+Running the **Release Gate Judge** (`POST /api/eval/judge`) on the
+completed brief combines the deterministic Code Judge (45% weight) with an
+independent LLM rubric judge (`anthropic/claude-haiku-5.5`, 55% weight)
+across all six evaluation dimensions:
+
+| Dimension | Score | Status | Judge Highlight |
+| --------- | ----- | ------ | --------------- |
+| 1. Verdict & Coverage | 100 / 100 | PASS | Explicit `NO-GO` verdict detected |
+| 2. Citation Grounding | 55 / 100 | WARN | 37 valid URLs, but empty source snippets (`3/5` LLM) |
+| 3. Regulatory & Tech Accuracy | 80 / 100 | PASS | Apple MFi + Google FHN/DULT gating accurate (`4/5` LLM) |
+| 4. Schema Compliance | 100 / 100 | PASS | Full `ExecutiveBrief` structure (9 findings, 8 risks, 6 recs) |
+| 5. Quantitative Rigor | 60 / 100 | WARN | Catch: IVA added to landed cost despite being described as creditable (`3/5` LLM) |
+| 6. Executive Actionability | 80 / 100 | PASS | Clear prioritized next steps (`4/5` LLM) |
+| **Overall Release Gate** | **74 / 100** | **PASS (≥ 70)** | Code `80/100` · LLM Avg `3.5/5` |
+
+![Independent Code + LLM Judge Scorecard on the completed ADK brief](screenshots/09-eval-judge-scorecard.png){#fig-judge-scorecard fig-alt="Release Gate Judge scorecard showing PASS 74 out of 100 overall, Code 80 out of 100, LLM Avg 3.5 out of 5 from anthropic/claude-haiku-5.5, with six color-coded dimension cards and detailed rubrics"}
+
 # OpenRouter Lab
 
 ## Multi-Model A/B Arena
