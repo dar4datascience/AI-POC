@@ -197,7 +197,10 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
         except Exception as exc:  # noqa: BLE001 - surface as SSE error event
             emit("error", {"message": str(exc), "session_id": session_id})
         finally:
-            queue.put_nowait(None)
+            # Schedule the sentinel like emit() does: a direct put_nowait would
+            # jump ahead of still-pending call_soon_threadsafe event puts and
+            # silently drop the terminal metrics/run_completed/error events.
+            loop.call_soon_threadsafe(queue.put_nowait, None)
 
     driver = asyncio.create_task(_run())
     try:

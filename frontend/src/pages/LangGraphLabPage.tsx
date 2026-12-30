@@ -343,6 +343,21 @@ export function LangGraphLabPage({ models, presets, defaultModel }: Props) {
                     <RotateCcw className="h-3.5 w-3.5" /> Revise
                   </button>
                 </div>
+              ) : hitlMode === "approve" ? (
+                <div className="flex gap-2">
+                  <button
+                    onClick={submitResume}
+                    className="flex-1 rounded-md bg-emerald-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Approve & Finalize
+                  </button>
+                  <button
+                    onClick={() => setHitlMode(null)}
+                    className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200"
+                  >
+                    Cancel
+                  </button>
+                </div>
               ) : hitlMode === "edit" ? (
                 <div className="space-y-2">
                   <textarea

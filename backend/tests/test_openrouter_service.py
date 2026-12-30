@@ -44,10 +44,21 @@ def test_fallback_chain_simulated_failure():
     primary, fallbacks, chain = build_fallback_chain(
         ["a/1", "b/2", "c/3", "d/4"], simulate_primary_failure=True
     )
-    assert primary == "invalid-provider/simulated-outage-model"
-    assert fallbacks == ["a/1", "b/2", "c/3"]  # req.models[:3]
+    # Simulated outage uses the batch-only variant of the primary so the
+    # provider-level failure engages OpenRouter's models[] fallback.
+    assert primary == "a/1:batch"
+    assert fallbacks == ["b/2", "c/3", "d/4"]  # models[1:4], primary excluded
     assert chain[0] == primary
     assert chain[1:] == fallbacks
+
+
+def test_fallback_chain_simulated_failure_single_model():
+    primary, fallbacks, chain = build_fallback_chain(
+        ["a/1"], simulate_primary_failure=True
+    )
+    assert primary == "a/1:batch"
+    assert fallbacks == ["a/1"]  # falls back to the real primary itself
+    assert chain == ["a/1:batch", "a/1"]
 
 
 def test_fallback_chain_caps_at_three():

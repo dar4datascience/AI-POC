@@ -484,6 +484,8 @@ function FallbackPanel({ models }: { models: OpenRouterModel[] }) {
   const [failover, setFailover] = useState(false);
   const [content, setContent] = useState("");
   const [metrics, setMetrics] = useState<RunMetrics | null>(null);
+  const [error, setError] = useState("");
+  const [simulated, setSimulated] = useState(false);
 
   const stream = useRunStream();
 
@@ -496,6 +498,8 @@ function FallbackPanel({ models }: { models: OpenRouterModel[] }) {
         setFailover(false);
         setContent("");
         setMetrics(null);
+        setError("");
+        setSimulated(Boolean(d.simulate_primary_failure));
         break;
       case "step_completed":
         setServed(String(d.model_served ?? ""));
@@ -510,6 +514,9 @@ function FallbackPanel({ models }: { models: OpenRouterModel[] }) {
         setFailover(Boolean(d.failover_occurred));
         if (d.content) setContent(String(d.content));
         break;
+      case "error":
+        setError(String(d.message ?? "Request failed"));
+        break;
     }
   };
 
@@ -521,6 +528,8 @@ function FallbackPanel({ models }: { models: OpenRouterModel[] }) {
     setServed("");
     setFailover(false);
     setMetrics(null);
+    setError("");
+    setSimulated(false);
     void stream.start(
       "/api/openrouter/fallback",
       {
@@ -630,7 +639,7 @@ function FallbackPanel({ models }: { models: OpenRouterModel[] }) {
                   className={`rounded-md border px-2 py-1 font-mono text-[11px] ${
                     served && m === served
                       ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-200"
-                      : m.includes("simulated-outage")
+                      : simulated && i === 0
                         ? "border-red-500/50 bg-red-500/10 text-red-300"
                         : "border-slate-700 bg-slate-950 text-slate-300"
                   }`}
@@ -659,6 +668,11 @@ function FallbackPanel({ models }: { models: OpenRouterModel[] }) {
             )}
           </div>
           <MetricsBadgeRow metrics={metrics} />
+          {error && (
+            <p className="mt-3 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              {error}
+            </p>
+          )}
           {content && (
             <div className="mt-3 rounded-md border border-slate-800 bg-slate-950/60 p-3">
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-300">

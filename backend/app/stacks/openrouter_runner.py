@@ -180,8 +180,12 @@ def build_fallback_chain(
     OpenRouter's ``models`` fallback array accepts at most 3 entries.
     """
     if simulate_primary_failure:
-        primary_model = "invalid-provider/simulated-outage-model"
-        fallback_models = models[:3]
+        # ":batch" variants are batch-API-only, so a synchronous request fails
+        # at the provider level and OpenRouter's models[] fallback engages.
+        # (A nonexistent model ID would 400 before fallbacks are ever tried.)
+        base = models[0]
+        primary_model = base if base.endswith(":batch") else f"{base}:batch"
+        fallback_models = models[1:4] or models[:1]
     else:
         primary_model = models[0]
         fallback_models = models[1:4]

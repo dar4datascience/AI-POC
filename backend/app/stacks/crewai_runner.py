@@ -239,6 +239,42 @@ def _kickoff_crew(
     }
 
 
+def _is_empty_llm_error(exc: Exception) -> bool:
+    return "returned no content" in str(exc)
+
+
+def _kickoff_crew_with_retry(
+    *,
+    emit: EmitFn,
+    max_attempts: int = 3,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    """Run the crew, retrying when the provider returns empty LLM answers.
+
+    Reasoning models occasionally answer with neither content nor tool calls;
+    CrewAI only retries that once internally before failing the whole crew.
+    """
+    last_exc: Exception | None = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return _kickoff_crew(emit=emit, **kwargs)
+        except Exception as exc:
+            last_exc = exc
+            if attempt < max_attempts and _is_empty_llm_error(exc):
+                emit(
+                    "state_update",
+                    {
+                        "kind": "llm_retry",
+                        "attempt": attempt + 1,
+                        "detail": str(exc)[:200],
+                    },
+                )
+                continue
+            raise
+    assert last_exc is not None
+    raise last_exc
+
+
 def _payload_to_events_data(payload: dict[str, Any]) -> dict[str, Any]:
     brief: ExecutiveBrief = payload["brief"]
     usage = payload.get("token_usage")
@@ -274,6 +310,9 @@ async def stream_crewai_run(
         )
         return
 
+    # Warm the model catalog so create_crewai_llm can resolve context_window_size.
+    await openrouter_service.get_models()
+
     queue: asyncio.Queue[StreamEvent | None] = asyncio.Queue()
     loop = asyncio.get_running_loop()
     started = time.monotonic()
@@ -292,7 +331,7 @@ async def stream_crewai_run(
 
     async def _run_payload(feedback: str = "") -> dict[str, Any]:
         return await asyncio.to_thread(
-            _kickoff_crew,
+            _kickoff_crew_with_retry,
             topic=topic,
             model=model,
             process=process,
@@ -380,7 +419,7 @@ async def stream_crewai_run(
                 if not isinstance(payload, dict) or "brief" not in payload:
                     payload = flow.state.get("crew_payload") or {}
             else:
-                payload = _kickoff_crew(
+                payload = _kickoff_crew_with_retry(
                     topic=topic,
                     model=model,
                     process=process,
