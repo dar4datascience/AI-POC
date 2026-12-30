@@ -46,7 +46,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("arena");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [presets, setPresets] = useState<ArenaPreset[]>([]);
-  const [defaultModel, setDefaultModel] = useState("openai/gpt-4o-mini");
+  const [defaultModel, setDefaultModel] = useState("openai/gpt-oss-20b");
   const models = useModels();
 
   useEffect(() => {

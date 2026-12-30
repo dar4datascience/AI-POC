@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    default_model: str = "openai/gpt-4o-mini"
+    default_model: str = "openai/gpt-oss-20b"
     app_name: str = "AI-POC Agentic Stack Showcase"
     app_url: str = "http://localhost:5173"
     sqlite_db_path: str = "data/langgraph_checkpoints.db"
