@@ -135,6 +135,39 @@ across all six evaluation dimensions:
 
 ![Independent Code + LLM Judge Scorecard on the completed ADK brief](screenshots/09-eval-judge-scorecard.png){#fig-judge-scorecard fig-alt="Release Gate Judge scorecard showing PASS 74 out of 100 overall, Code 80 out of 100, LLM Avg 3.5 out of 5 from anthropic/claude-haiku-5.5, with six color-coded dimension cards and detailed rubrics"}
 
+### Live Judge Comparison: `gpt-oss-20b` vs. `deepseek-v4.1-flash`
+
+To demonstrate **why combining a Code Judge with an independent LLM Judge
+matters** (Session 4), we ran the exact same Short Arena BLE prompt through
+LangGraph (`enable_hitl=False`, `max_revisions=1`) on both models and scored
+both briefs with `anthropic/claude-haiku-5.5` plus mandatory domain terms
+(`MFi`, `Find Hub`, `IVA`, `IFT`):
+
+| Metric / Dimension | `openai/gpt-oss-20b` (LangGraph) | `deepseek/deepseek-v4.1-flash` (LangGraph) | `deepseek/deepseek-v4.1-flash` (ADK `LoopAgent`) |
+| ------------------ | -------------------------------- | ------------------------------------------ | ------------------------------------------------ |
+| Latency / Cost | 26.9 s · $0.00008 | 118.5 s · $0.00050 | 224.8 s · $0.0371 |
+| Sources / Tool calls | 6 sources · 4 tools | 10 sources · 4 tools | 37 sources · 95 tools |
+| **Code Judge (45%)** | **77 / 100** | **88 / 100** | **80 / 100** |
+| **LLM Judge Avg (55%)** | **1.5 / 5** | **3.0 / 5** | **3.5 / 5** |
+| 1. Verdict & Coverage | 0 / 100 (FAIL) | 100 / 100 (PASS) | 100 / 100 (PASS) |
+| 2. Citation Grounding | 61 / 100 (WARN) | 52 / 100 (WARN) | 55 / 100 (WARN) |
+| 3. Regulatory & Tech | 20 / 100 (FAIL · 1/5) | 60 / 100 (WARN · 3/5) | 80 / 100 (PASS · 4/5) |
+| 4. Schema Compliance | 100 / 100 (PASS) | 100 / 100 (PASS) | 100 / 100 (PASS) |
+| 5. Quantitative Rigor | 20 / 100 (FAIL · 1/5) | 60 / 100 (WARN · 3/5) | 60 / 100 (WARN · 3/5) |
+| 6. Actionability | 40 / 100 (FAIL · 2/5) | 80 / 100 (PASS · 4/5) | 80 / 100 (PASS · 4/5) |
+| **Release Gate (≥ 70)** | **FAIL · 51 / 100** | **PASS · 73 / 100** | **PASS · 74 / 100** |
+
+::: {.callout-note}
+**Why the Code Judge alone is not enough.** `openai/gpt-oss-20b` scored a
+plausible-looking **77/100** on the deterministic Code Judge (valid schema,
+6 URLs, 28 numbers, all 4 required terms present). Only the independent
+`claude-haiku-5.5` rubric caught that it wrongly claimed *iBeacon requires
+Apple MFi*, ignored the prompt's MXN 299–599 retail band in favor of an
+unexplained MXN 5,500–7,500 price, and broke its own IVA margin math —
+pulling its composite score down to **51/100 (FAIL)** and generating
+actionable remediation feedback for a self-healing retry.
+:::
+
 # OpenRouter Lab
 
 ## Multi-Model A/B Arena
