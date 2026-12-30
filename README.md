@@ -55,6 +55,49 @@ comparison and ordered fallback chains natively.
 | **Google ADK Lab** | A native `SequentialAgent → ParallelAgent → LlmAgent` composition tree, **keyword guardrails** that short-circuit tool calls live, session-state inspection, and saved markdown artifacts with preview + download. |
 | **OpenRouter Lab** | Raw model access: multi-model A/B streaming (tokens, TTFT, tok/s, cost per model) and a **fallback-chain simulator** showing `requested_chain` vs. `model_served` with failover detection. |
 
+## Live Demo Showcase
+
+All screenshots below were captured from live runs against OpenRouter using the
+curated feasibility-study prompt in [`prompts/mexico-ble-beacons-cyclists.md`](prompts/mexico-ble-beacons-cyclists.md)
+(evaluating dual-protocol Eddystone + iBeacon BLE trackers for cyclists in
+Mexico, including Apple Find My MFi vs. Google Find Hub certification, China
+white-label sourcing, Mexican import duties/IVA & IFT/CRT homologación, and
+unit economics).
+
+### 1. Head-to-Head Arena (CrewAI vs. LangGraph vs. Google ADK)
+Parallel side-by-side run on `deepseek/deepseek-v4.1-flash` with live event
+traces, structured `ExecutiveBrief` cards, and the Comparison Metrics table:
+
+![Head-to-Head Arena Comparison](docs/screenshots/01-arena-comparison.png)
+
+### 2. CrewAI Lab (Flow + 3-Agent Crew)
+`ResearchBriefFlow` (`scope_topic → run_research_crew → evaluate_brief → finalize/polish`) with role cards and 43 cited sources:
+
+![CrewAI Lab](docs/screenshots/02-crewai-lab.png)
+
+### 3. LangGraph Lab (Human-in-the-Loop Pause & Checkpoint Replay)
+Paused at `human_approval` via `interrupt()` showing critique score (`7/10 · rev 1`) and Approve / Edit / Revise controls:
+
+![LangGraph HITL Pause](docs/screenshots/03-langgraph-hitl-pause.png)
+
+After clicking **Approve & Finalize** — completed pipeline with SQLite Checkpoint History and one-click Time-Travel Replay:
+
+![LangGraph Completed & Checkpoints](docs/screenshots/04-langgraph-completed.png)
+
+### 4. Google ADK Lab (Parallel + Sequential Hierarchy, Guardrails & Artifacts)
+`SequentialAgent → ParallelAgent [web_research_agent, wiki_research_agent] → synthesizer_agent → artifact_publisher_agent` with live Session State and `save_brief_artifact`:
+
+![Google ADK Lab](docs/screenshots/05-adk-lab.png)
+
+### 5. OpenRouter Lab (Multi-Model A/B Arena & Fallback Chain Simulator)
+Three models (`openai/gpt-oss-20b`, `deepseek/deepseek-v4.1-flash`, `google/gemini-2.5-flash-lite`) streaming side-by-side with TTFT, tok/s, and USD cost:
+
+![OpenRouter Multi-Model Compare](docs/screenshots/06-openrouter-compare.png)
+
+Automatic provider-level failover (`openai/gpt-oss-20b:batch` → `deepseek/deepseek-v4.1-flash ✓ served`, `$0.00048`):
+
+![OpenRouter Fallback Simulator](docs/screenshots/07-openrouter-fallback.png)
+
 ## Quickstart
 
 ```bash
@@ -140,7 +183,7 @@ frontend/src/
 ## Notes & caveats
 
 - **Model catalog**: `GET /api/openrouter/models` caches OpenRouter's live
-  catalog for 10 minutes and falls back to 6 curated featured models offline.
+  catalog for 10 minutes and falls back to 7 curated featured models offline.
 - **LangGraph checkpoints** live in `backend/data/langgraph_checkpoints.db`
   (SQLite via `AsyncSqliteSaver`); the time-travel replay endpoint forks state
   from any saved checkpoint.
