@@ -145,6 +145,9 @@ async def stream_adk_run(req: AdkRunRequest) -> AsyncIterator[StreamEvent]:
                         "state_update",
                         {
                             "keys": sorted(state_delta.keys()),
+                            "delta": {
+                                k: str(v)[:2000] for k, v in state_delta.items()
+                            },
                             "session_id": session_id,
                         },
                     )
