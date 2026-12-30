@@ -31,8 +31,8 @@ _search_cache: dict[tuple[str, int], tuple[float, str]] = {}
 # ---------------------------------------------------------------------------
 
 
-def web_search(query: str, max_results: int = 5) -> str:
-    """Search the web via DuckDuckGo and return formatted results.
+def web_search_results(query: str, max_results: int = 5) -> list[dict[str, str]]:
+    """Search the web via DuckDuckGo and return structured results.
 
     Results are cached in memory for 5 minutes so parallel runs do not
     hit DuckDuckGo rate limits.
@@ -44,24 +44,33 @@ def web_search(query: str, max_results: int = 5) -> str:
         return cached[1]
 
     try:
-        results = DDGS().text(query, max_results=max_results)
-    except Exception as exc:  # noqa: BLE001 - tool must never raise
-        return f"Web search failed: {exc}"
+        raw = DDGS().text(query, max_results=max_results)
+    except Exception:  # noqa: BLE001 - tool must never raise
+        return []
 
+    results = [
+        {
+            "title": str(item.get("title", "")),
+            "url": str(item.get("href", "")),
+            "snippet": str(item.get("body", "")),
+        }
+        for item in raw
+    ]
+    _search_cache[key] = (now, results)
+    return results
+
+
+def web_search(query: str, max_results: int = 5) -> str:
+    """Search the web via DuckDuckGo and return formatted results."""
+    results = web_search_results(query, max_results)
     if not results:
-        output = f"No results found for: {query}"
-    else:
-        blocks = []
-        for i, item in enumerate(results, start=1):
-            blocks.append(
-                f"{i}. {item.get('title', '')}\n"
-                f"   URL: {item.get('href', '')}\n"
-                f"   {item.get('body', '')}"
-            )
-        output = "\n\n".join(blocks)
-
-    _search_cache[key] = (now, output)
-    return output
+        return f"No results found for: {query}"
+    blocks = []
+    for i, item in enumerate(results, start=1):
+        blocks.append(
+            f"{i}. {item['title']}\n   URL: {item['url']}\n   {item['snippet']}"
+        )
+    return "\n\n".join(blocks)
 
 
 # ---------------------------------------------------------------------------

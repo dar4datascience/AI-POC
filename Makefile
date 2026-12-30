@@ -19,7 +19,7 @@ lint:
 	cd backend && uv run ruff check app
 
 adk-web:
-	cd backend && uv run adk web .
+	cd backend && uv run adk web adk_agents
 
 docker-up:
 	docker compose up --build

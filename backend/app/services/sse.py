@@ -1,12 +1,24 @@
 import asyncio
 from collections.abc import AsyncIterator
 
+from sse_starlette import EventSourceResponse
+
 from app.schemas.events import FrameworkName, StreamEvent
 
 
 def format_sse(event: StreamEvent) -> dict[str, str]:
     """Format a StreamEvent for sse_starlette.EventSourceResponse."""
     return {"event": event.event_type, "data": event.model_dump_json()}
+
+
+def sse_response(stream: AsyncIterator[StreamEvent]) -> EventSourceResponse:
+    """Wrap a StreamEvent stream so EventSourceResponse emits proper SSE frames."""
+
+    async def _gen() -> AsyncIterator[dict[str, str]]:
+        async for event in stream:
+            yield format_sse(event)
+
+    return EventSourceResponse(_gen())
 
 
 async def multiplex_event_streams(
@@ -36,7 +48,7 @@ async def multiplex_event_streams(
                     event_type="error",
                     framework=framework,
                     run_id="multiplex",
-                    data={"error": str(exc)},
+                    data={"message": str(exc)},
                 )
             )
         finally:
